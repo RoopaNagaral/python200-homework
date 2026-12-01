@@ -74,9 +74,12 @@ db_response = (
 )
 print(f"\nUpserted {len(db_response.data)} rows into weather_raw")
 
-# An idempotent data load produces the same final table state regardless of how many times the same input data is 
-# processed. Re-running the script does not create duplicates or alter the row count unexpectedly, which is an 
-# essential property for reliable ETL pipelines.
+# Idempotency Check:
+# Running the upsert multiple times with the same source data does not
+# increase the number of rows in weather_raw. Existing records are updated
+# and new records are inserted only when they do not already exist.
+# Because the row count remains unchanged after a second run, the load
+# process is idempotent.
 
 # Step 4: Verify
 # 1. Total row count

@@ -27,5 +27,5 @@ OR precipitation_sum IS null
 -- A: Yes, the SQL results and Python results from Step 4 do match
 
 -- Q: Is the row count exactly what you expected for one year of daily data? Is the latest date what you expected? 
--- A: Yes the row count exactly what I was expected for one year of daily data. 
---    And Yes the latest date is "2026-12-02" as I expected because in Python warmup tasks i have added two rows to the table using present date.
+-- A: Yes, the row count exactly what I was expected for one year of daily data is 365 but result is showing 367 because in Python warmup tasks I have added two rows to the table using present date. 
+--    And Yes the latest date is "2026-12-02" as I expected because as stated above I have added two rows to the table using present date.
