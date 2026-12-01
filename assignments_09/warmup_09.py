@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from dotenv import load_dotenv
 from supabase import create_client
 
@@ -36,7 +37,7 @@ in any real multi-user app where users must only see their own data (e.g. a SaaS
 
 def insert_test_record(supabase):
     record = {
-        "date":               "2026-12-01",
+        "date": date.today().isoformat(),
         "temperature_2m_max": 12.3,
         "temperature_2m_min": 4.1,
         "precipitation_sum":  0.0,
