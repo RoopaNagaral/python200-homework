@@ -31,10 +31,17 @@ runs cheap and idempotent.
 # --- Prompt Design ---
 # Q1
 """ 
-An alternative two-sentence system prompt (sentence 1 = prediction, sentence 2 = reasoning). 
-Comment on validation change: the one-sentence check would need to allow/expect two sentences — 
-e.g. adjust any sentence-count or length validation, or split on the two parts. Look for awareness 
-that output-format changes require validation changes.
+ASYSTEM_PROMPT = (
+    "You are a weather recommendation assistant. "
+    "Respond with exactly two sentences. The first sentence must state the prediction "
+    "(GOOD or SKIP). The second sentence must briefly explain the weather conditions "
+    "that led to the prediction."
+)
+
+# Validation change:
+# Update the validation logic to expect exactly two sentences instead of one.
+# Verify that sentence 1 contains a valid prediction label (GOOD or SKIP)
+# and that sentence 2 contains a non-empty explanation/reasoning.
 """
 
 # Q2

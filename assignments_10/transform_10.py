@@ -7,6 +7,8 @@ from weather_model import WeatherClassifier
 from openai import OpenAI
 from prefect import task, flow
 
+#Vedio link - https://youtu.be/bs_7fXXHL4k
+
 # Step 1: Incremental Read
 load_dotenv()
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
@@ -19,12 +21,13 @@ raw_rows = response.data
 def read_records():
     enriched_response = supabase.table("weather_enriched").select("date").execute()
     already_done = {row["date"] for row in enriched_response.data}
-    return [row for row in raw_rows if row["date"] not in already_done]
-    #to_classify = [row for row in raw_rows if row["date"] not in already_done]
-
-#print(f"Total raw records: {len(raw_rows)}")
-##print(f"Already enriched: {len(already_done)}")
-#print(f"Will process this run: {len(to_classify)}")
+    to_classify = [row for row in raw_rows if row["date"] not in already_done]
+    
+    print(f"Total raw records: {len(raw_rows)}")
+    print(f"Already enriched: {len(already_done)}")
+    print(f"Will process this run: {len(to_classify)}")
+    
+    return to_classify
 
 # Step 2: ML Transform
 
@@ -32,22 +35,30 @@ model_folder = Path(__file__).parent / "models"
 model_path = model_folder / "weather_classifier.pkl"
 
 classifier = WeatherClassifier(model_path)
-""" predictions = classifier.predict(to_classify)
-
-# Build enrichment records
-enrichment_records = []
-
-for row, prediction in zip(to_classify, predictions):
-    enrichment_records.append({
-        "date":             row["date"],
-        "good_for_running": prediction.label == "good",
-        "confidence":       round(prediction.probability, 4),
-        # llm_summary will be added in the next lesson
-}) """
 
 @task
 def classify(records):
     predictions = classifier.predict(records)
+    
+    # Print prediction summary
+    good_days = sum(
+        1 for p in predictions
+        if p.label is True or str(p.label).lower() == "true"
+    )
+
+    if predictions:
+        confidences = [p.probability for p in predictions]
+        min_confidence = min(confidences)
+        max_confidence = max(confidences)
+
+        print(f"\nPredictions generated: {len(predictions)}")
+        print(f"Days classified as good for running: {good_days}")
+        print(
+            f"Confidence range: {min_confidence:.2%} - {max_confidence:.2%}"
+        )
+    else:
+        print("\nNo records required processing.")
+
     return [
         {
             "date":             row["date"],
@@ -57,26 +68,6 @@ def classify(records):
         }
         for row, pred in zip(records, predictions)
     ]
-
-# Print prediction summary
-""" good_days = sum(
-    1 for p in predictions
-    if p.label is True or str(p.label).lower() == "true"
-)
-
-if predictions:
-    confidences = [p.probability for p in predictions]
-    min_confidence = min(confidences)
-    max_confidence = max(confidences)
-
-    print(f"\nPredictions generated: {len(predictions)}")
-    print(f"Days classified as good for running: {good_days}")
-    print(
-        f"Confidence range: {min_confidence:.2%} - {max_confidence:.2%}"
-    )
-else:
-    print("\nNo records required processing.")
- """
  
  
 # Step 3: LLM Transform
@@ -91,7 +82,7 @@ SYSTEM_PROMPT = (
 @task
 def enrich(enrichment_records, raw_records):
     by_date = {r["date"]: r for r in raw_records}
-    for record in enrichment_records:
+    for i, record in enumerate(enrichment_records):
         raw = by_date[record["date"]]
         prediction_text = "good for running" if record["good_for_running"] else "not ideal for running"
         user_message = (
@@ -114,46 +105,10 @@ def enrich(enrichment_records, raw_records):
         except Exception as e:
             print(f"API error on {record['date']}: {e}")
             record["llm_summary"] = "Recommendation unavailable."
+            
+        if (i + 1) % 50 == 0:
+                print(f"\nEnriched {i + 1} / {len(enrichment_records)} records...")
     return enrichment_records
-
-""" def make_user_message(row, good_for_running, confidence):
-    prediction_text = "good for running" if good_for_running else "not ideal for running"
-    return (
-        f"Date: {row['date']}\n"
-        f"High: {row['temperature_2m_max']}°C, Low: {row['temperature_2m_min']}°C\n"
-        f"Precipitation: {row['precipitation_sum']} mm\n"
-        f"Max wind speed: {row['wind_speed_10m_max']} km/h\n"
-        f"Model prediction: {prediction_text} (confidence: {confidence:.0%})"
-    )
-    
-client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-
-# raw_rows is the original list of dicts from weather_raw
-# enrichment_records is the list from the ML step, indexed in the same order
-
-for i, record in enumerate(enrichment_records):
-    raw_row = to_classify[i]
-    try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": make_user_message(
-                    raw_row, record["good_for_running"], record["confidence"]
-                )},
-            ],
-            max_tokens=100,
-        )
-        summary = response.choices[0].message.content.strip()
-        record["llm_summary"] = summary or "Recommendation unavailable."
-    except Exception as e:
-        print(f"  API error on {record['date']}: {e}")
-        record["llm_summary"] = "Recommendation unavailable."
-    
-    if (i + 1) % 50 == 0:
-        print(f"\nEnriched {i + 1} / {len(enrichment_records)} records...")
-        
-print(f"\nCompleted LLM enrichment for {len(enrichment_records)} records.") """
 
 # Step 4: Load
 @task
@@ -161,10 +116,6 @@ def load(enrichment_records):
     result = supabase.table("weather_enriched").upsert(enrichment_records, on_conflict="date").execute()
     return len(result.data)
 
-""" db_response = (
-    supabase.table("weather_enriched").upsert(enrichment_records, on_conflict="date").execute()
-)
-print(f"\nUpserted {len(db_response.data)} rows into weather_enriched") """
 
 # Step 5: Verify
 check = supabase.table("weather_enriched").select("*").limit(5).execute()
@@ -184,15 +135,18 @@ good_count = (
 )
 print(f"Good-for-running days in weather_enriched: {good_count.count}")
 
+# a good one accurately reflects the features + prediction; 
+# a weak one might contradict the data or be generic. Look for genuine inspection.
+
 # Step 7: Orchestrate with Prefect
 @flow(log_prints=True)
 def double_transform_flow():
     records = read_records()
     if not records:
-        print("Nothing to do — all records already enriched.")
+        print("\nNothing to do — all records already enriched.")
         return
 
-    print(f"Processing {len(records)} new records")
+    print(f"\nProcessing {len(records)} new records")
     enrichment_records = classify(records)
     enrichment_records = enrich(enrichment_records, records)
     count = load(enrichment_records)
