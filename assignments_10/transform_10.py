@@ -14,11 +14,10 @@ load_dotenv()
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 supabase = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"))
 
-response = supabase.table("weather_raw").select("*").execute()
-raw_rows = response.data
-
 @task
 def read_records():
+    response = supabase.table("weather_raw").select("*").execute()
+    raw_rows = response.data
     enriched_response = supabase.table("weather_enriched").select("date").execute()
     already_done = {row["date"] for row in enriched_response.data}
     to_classify = [row for row in raw_rows if row["date"] not in already_done]
