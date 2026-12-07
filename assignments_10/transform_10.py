@@ -43,7 +43,7 @@ def classify(records):
     # Print prediction summary
     good_days = sum(
         1 for p in predictions
-        if p.label is True or str(p.label).lower() == "true"
+        if str(p.label).lower() == "good"
     )
 
     if predictions:
@@ -119,7 +119,14 @@ def load(enrichment_records):
 
 # Step 5: Verify
 check = supabase.table("weather_enriched").select("*").limit(5).execute()
-print(f"\nTotal enriched rows: {len(check.data)}")
+total_count = (
+    supabase.table("weather_enriched")
+    .select("*", count="exact")
+    .execute()
+)
+
+print(f"\nTotal enriched rows: {total_count.count}")
+
 print("Sample rows:")
 for row in check.data:
     print(f"{row['date']} | good={row['good_for_running']} | conf={row['confidence']:.2f}")
@@ -135,8 +142,14 @@ good_count = (
 )
 print(f"Good-for-running days in weather_enriched: {good_count.count}")
 
-# a good one accurately reflects the features + prediction; 
-# a weak one might contradict the data or be generic. Look for genuine inspection.
+# Good summary example: 2023-07-04
+# "GOOD. Mild temperatures, low precipitation, and low wind make this a favorable day for running."
+# I considered this a strong summary because it matches both the weather features and the ML prediction.
+
+# Weak summary example: 2023-08-15
+# "This could be a reasonable day for outdoor activity."
+# I considered this weak because it is generic, does not reference the actual weather conditions,
+# and provides little justification for the prediction.
 
 # Step 7: Orchestrate with Prefect
 @flow(log_prints=True)
