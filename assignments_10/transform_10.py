@@ -115,6 +115,23 @@ def load(enrichment_records):
     result = supabase.table("weather_enriched").upsert(enrichment_records, on_conflict="date").execute()
     return len(result.data)
 
+# Step 7: Orchestrate with Prefect
+@flow(log_prints=True)
+def double_transform_flow():
+    records = read_records()
+    if not records:
+        print("\nNothing to do — all records already enriched.")
+        return
+
+    print(f"\nProcessing {len(records)} new records")
+    enrichment_records = classify(records)
+    enrichment_records = enrich(enrichment_records, records)
+    count = load(enrichment_records)
+    print(f"Loaded {count} enriched records")
+
+
+if __name__ == "__main__":
+    double_transform_flow()
 
 # Step 5: Verify
 check = supabase.table("weather_enriched").select("*").limit(5).execute()
@@ -150,24 +167,6 @@ print(f"Good-for-running days in weather_enriched: {good_count.count}")
 # I considered this weak because it is generic, does not reference the actual weather conditions,
 # and provides little justification for the prediction.
 
-# Step 7: Orchestrate with Prefect
-@flow(log_prints=True)
-def double_transform_flow():
-    records = read_records()
-    if not records:
-        print("\nNothing to do — all records already enriched.")
-        return
-
-    print(f"\nProcessing {len(records)} new records")
-    enrichment_records = classify(records)
-    enrichment_records = enrich(enrichment_records, records)
-    count = load(enrichment_records)
-    print(f"Loaded {count} enriched records")
-
-
-if __name__ == "__main__":
-    double_transform_flow()
-    
 # Step 8: Reflect
 """ 
 1. My ML classifier was trained on weather data from one specific city, so I would not expect its predictions 
