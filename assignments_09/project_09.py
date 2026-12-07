@@ -11,8 +11,8 @@ supabase = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"))
 # Step 1: Extract
 url = "https://archive-api.open-meteo.com/v1/archive"
 params = {
-    "latitude":  35.23,
-    "longitude": -80.84,
+    "latitude": 33.32,  #I have selected Celina,TX city
+    "longitude": -96.78,
     "start_date": "2023-01-01",
     "end_date":   "2023-12-31",
     "daily": [
