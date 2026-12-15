@@ -7,7 +7,7 @@ from weather_model import WeatherClassifier
 from openai import OpenAI
 from prefect import task, flow
 
-#Vedio link - https://youtu.be/bs_7fXXHL4k
+#Video link - https://youtu.be/bs_7fXXHL4k
 
 # Step 1: Incremental Read
 load_dotenv()
