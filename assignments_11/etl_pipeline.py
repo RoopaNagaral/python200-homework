@@ -2,7 +2,6 @@ import os
 import pandas as pd
 import requests
 import json
-import joblib
 from pathlib import Path
 from dotenv import load_dotenv
 from supabase import create_client
@@ -32,10 +31,10 @@ SYSTEM_PROMPT = (
     "Do not use bullet points, headers, or phrases like 'Based on the data'."
 )
 # extract task
-LATITUDE = 33.32,  #I have selected Celina,TX city
-LONGITUDE = -96.78,
+LATITUDE = 33.32  #I have selected Celina,TX city
+LONGITUDE = -96.78
 
-@task(retries=2, retry_delay_seconds=10)
+@task(retries=2, retry_delay_seconds=5)
 def extract() -> list:
     url = "https://archive-api.open-meteo.com/v1/archive"
     params = {
@@ -64,7 +63,7 @@ def extract() -> list:
     return records
 
 # load_raw task
-@task(retries=2, retry_delay_seconds=10)
+@task(retries=2, retry_delay_seconds=5)
 def load_raw(records: list) -> None:
     response = (
         supabase.table("weather_raw")
@@ -89,7 +88,8 @@ def transform(raw_records: list) -> list:
         return []
 
     # --- ML classify ---
-    clf = joblib.load("models/weather_classifier.pkl")
+    model_path = model_folder / "weather_classifier.pkl"
+    clf = WeatherClassifier(model_path)
     df  = pd.DataFrame(to_process)
     X   = df[FEATURES]
 
@@ -97,16 +97,16 @@ def transform(raw_records: list) -> list:
     probabilities = clf.predict_proba(X)[:, 1]
 
     print(f"ML classification complete. Good days: {int(predictions.sum())} / {len(predictions)}")
+    
+    enrichment_records = []
 
-    enrichment_records = [
-        {
-            "date":             to_process[i]["date"],
-            "good_for_running": bool(predictions[i]),
-            "confidence":       round(float(probabilities[i]), 4),
-            "llm_summary":      None,
-        }
-        for i in range(len(to_process))
-    ]
+    for row, prediction in zip(to_process, predictions):
+        enrichment_records.append({
+            "date": row["date"],
+            "good_for_running": prediction.label,
+            "probability": prediction.probability,
+            "llm_summary": ""
+    })
 
     # --- LLM enrich ---
     for i, record in enumerate(enrichment_records):
