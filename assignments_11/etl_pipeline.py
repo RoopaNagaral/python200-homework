@@ -34,7 +34,7 @@ SYSTEM_PROMPT = (
 LATITUDE = 33.32  #I have selected Celina,TX city
 LONGITUDE = -96.78
 
-@task(retries=2, retry_delay_seconds=5)
+@task(retries=2, retry_delay_seconds=10)
 def extract() -> list:
     url = "https://archive-api.open-meteo.com/v1/archive"
     params = {
@@ -90,21 +90,17 @@ def transform(raw_records: list) -> list:
     # --- ML classify ---
     model_path = model_folder / "weather_classifier.pkl"
     clf = WeatherClassifier(model_path)
-    df  = pd.DataFrame(to_process)
-    X   = df[FEATURES]
-
-    predictions   = clf.predict(X)
-    probabilities = clf.predict_proba(X)[:, 1]
-
+   
+    predictions   = clf.predict(to_process)
     print(f"ML classification complete. Good days: {int(predictions.sum())} / {len(predictions)}")
     
     enrichment_records = []
-
+    is_good_day = prediction.label == "good"
     for row, prediction in zip(to_process, predictions):
         enrichment_records.append({
             "date": row["date"],
-            "good_for_running": prediction.label,
-            "probability": prediction.probability,
+            "good_for_running": is_good_day,
+            "confidence": prediction.probability,
             "llm_summary": ""
     })
 
