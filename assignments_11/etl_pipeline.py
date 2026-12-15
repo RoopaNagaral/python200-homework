@@ -92,11 +92,15 @@ def transform(raw_records: list) -> list:
     clf = WeatherClassifier(model_path)
    
     predictions   = clf.predict(to_process)
-    print(f"ML classification complete. Good days: {int(predictions.sum())} / {len(predictions)}")
+    
+    good_days = sum(p.label == "good" for p in predictions)
+
+    print(f"ML classification complete. Good days: {good_days} / {len(predictions)}")
     
     enrichment_records = []
-    is_good_day = prediction.label == "good"
+    
     for row, prediction in zip(to_process, predictions):
+        is_good_day = prediction.label == "good"
         enrichment_records.append({
             "date": row["date"],
             "good_for_running": is_good_day,
